@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UNHCR Armenia — Iran Situation Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --un-blue:   #009EDB;
+      --un-dark:   #1a3668;
+      --un-mid:    #2E5FA3;
+      --un-light:  #56C0E8;
+      --un-bg:     #f0f7fc;
+      --un-border: #cce4f0;
+      --white:     #ffffff;
+      --text:      #1a1a2e;
+      --text-sec:  #5a6a7a;
+      --shadow:    0 2px 8px rgba(0,0,0,0.08);
+      --radius:    8px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      background: var(--un-bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    #header {
+      background: var(--un-dark);
+      color: var(--white);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      border-bottom: 3px solid var(--un-blue);
+    }
+
+    .logo-badge {
+      background: var(--un-blue);
+      color: white;
+      font-weight: 800;
+      font-size: 17px;
+      letter-spacing: 2px;
+      padding: 7px 13px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .header-title { flex: 1; min-width: 200px; }
+    .header-title h1 { font-size: 18px; font-weight: 600; line-height: 1.3; }
+    .header-title p  { font-size: 12px; opacity: 0.7; margin-top: 3px; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    #last-updated { font-size: 12px; opacity: 0.65; white-space: nowrap; }
+
+    .btn-refresh {
+      background: var(--un-blue);
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+    .btn-refresh:hover    { background: #007fb3; }
+    .btn-refresh:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* ── ERROR BANNER ── */
+    #error-banner {
+      background: #fff3cd;
+      border-left: 4px solid #e6a817;
+      color: #7a5200;
+      padding: 12px 24px;
+      font-size: 14px;
+      line-height: 1.5;
+      display: none;
+    }
+    #error-banner.show { display: block; }
+
+    /* ── LOADING OVERLAY ── */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(240, 247, 252, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      gap: 16px;
+    }
+    #loading-overlay.hidden { display: none; }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid var(--un-border);
+      border-top-color: var(--un-blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-text {
+      color: var(--un-dark);
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    /* ── MAIN CONTENT ── */
+    #main-content {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+    }
+
+    /* ── FILTER BAR ── */
+    #filter-bar {
+      background: var(--white);
+      border: 1px solid var(--un-border);
+      border-radius: var(--radius);
+      padding: 13px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    #filter-bar label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-sec);
+      white-space: nowrap;
+    }
+
+    #filter-bar input[type="date"] {
+      border: 1px solid var(--un-border);
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+      background: var(--white);
+    }
+    #filter-bar input[type="date"]:focus {
+      border-color: var(--un-blue);
+      box-shadow: 0 0 0 2px rgba(0,158,219,0.15);
+    }
+
+    .filter-sep { color: var(--text-sec); font-size: 13px; }
+
+    .btn-apply {
+      background: var(--un-blue);
+      color: white;
+      border: none;
+      padding: 7px 18px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 0.2s;
+    }
+    .btn-apply:hover { background: #007fb3; }
+
+    .btn-reset {
+      background: transparent;
+      color: var(--text-sec);
+      border: 1px solid var(--un-border);
+      padding: 7px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+    .btn-reset:hover { border-color: var(--un-blue); color: var(--un-blue); }
+
+    #filter-count {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--text-sec);
+      white-space: nowrap;
+    }
+
+    /* ── KPI CARDS ── */
+    #kpi-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 1100px) { #kpi-row { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width:  700px) { #kpi-row { grid-template-columns: repeat(2, 1fr); } }
+
+    .kpi-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      border-top: 3px solid var(--un-blue);
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-sec);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--un-dark);
+      line-height: 1.1;
+      word-break: break-word;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-sec);
+      margin-top: 5px;
+    }
+
+    /* ── CARD FOR CHARTS ── */
+    .chart-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .card-heading {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--un-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--un-bg);
+    }
+
+    /* ── TIMELINE ── */
+    #timeline-chart-wrap {
+      height: 280px;
+      position: relative;
+    }
+
+    /* ── SECTION TABS ── */
+    #section-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      background: var(--white);
+      color: var(--text-sec);
+      border: 1px solid var(--un-border);
+      padding: 9px 18px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .tab-btn:hover  { border-color: var(--un-blue); color: var(--un-blue); }
+    .tab-btn.active { background: var(--un-dark); color: var(--white); border-color: var(--un-dark); }
+
+    /* ── SECTION PANELS ── */
+    .section-panel         { display: none; }
+    .section-panel.active  { display: block; }
+
+    .panel-chart-area {
+      position: relative;
+      margin-bottom: 24px;
+    }
+
+    /* ── DATA TABLE ── */
+    .table-wrapper {
+      overflow-x: auto;
+      max-height: 420px;
+      overflow-y: auto;
+      border: 1px solid var(--un-border);
+      border-radius: 6px;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .data-table thead { position: sticky; top: 0; z-index: 2; }
+
+    .data-table th {
+      background: var(--un-dark);
+      color: var(--white);
+      padding: 10px 12px;
+      text-align: right;
+      white-space: nowrap;
+      font-weight: 500;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .data-table th.date-col  { text-align: left; cursor: default; min-width: 140px; }
+    .data-table th:hover:not(.date-col) { background: var(--un-mid); }
+
+    .sort-icon { margin-left: 4px; font-size: 10px; opacity: 0.65; }
+
+    .data-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--un-border);
+      text-align: right;
+      color: var(--text);
+    }
+
+    .data-table td.date-cell {
+      text-align: left;
+      color: var(--un-dark);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .data-table tbody tr:hover            { background: #f2f9fd; }
+    .data-table tbody tr:nth-child(even)  { background: #fafcfe; }
+    .data-table tbody tr.range-row        { background: #f5f9ff !important; font-style: italic; }
+    .data-table tbody tr.range-row:hover  { background: #eaf4fd !important; }
+
+    .range-badge {
+      display: inline-block;
+      background: var(--un-light);
+      color: var(--un-dark);
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 10px;
+      margin-left: 6px;
+      font-weight: 600;
+      font-style: normal;
+    }
+
+    td.null-val { color: #c8d4dd; }
+
+    /* ── CHART SUBHEADING ── */
+    .chart-subheading {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-sec);
+      margin: 20px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--un-border);
+    }
+    .chart-subheading:first-of-type { margin-top: 0; }
+
+    /* ── PASSWORD GATE ── */
+    #pw-gate {
+      position: fixed;
+      inset: 0;
+      background: var(--un-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 99999;
+    }
+    #pw-gate.hidden { display: none; }
+
+    .pw-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 40px 44px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      text-align: center;
+    }
+
+    .pw-logo {
+      background: var(--un-blue);
+      color: white;
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: 2px;
+      padding: 8px 16px;
+      border-radius: 4px;
+      display: inline-block;
+      margin-bottom: 20px;
+    }
+
+    .pw-card h2 {
+      color: var(--un-dark);
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .pw-card p {
+      font-size: 13px;
+      color: var(--text-sec);
+      margin-bottom: 24px;
+    }
+
+    .pw-input {
+      width: 100%;
+      border: 1px solid var(--un-border);
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .pw-input:focus {
+      border-color: var(--un-blue);
+      box-shadow: 0 0 0 2px rgba(0,158,219,0.15);
+    }
+
+    .pw-btn {
+      width: 100%;
+      background: var(--un-blue);
+      color: white;
+      border: none;
+      padding: 11px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .pw-btn:hover { background: #007fb3; }
+
+    .pw-error {
+      color: #c0392b;
+      font-size: 12px;
+      margin-top: 10px;
+      min-height: 16px;
+    }
+
+    /* ── FOOTER ── */
+    #footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 12px;
+      color: var(--text-sec);
+      border-top: 1px solid var(--un-border);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════ PASSWORD GATE ═══════════════ -->
+<div id="pw-gate">
+  <div class="pw-card">
+    <div class="pw-logo">UNHCR</div>
+    <h2>Armenia Situation Dashboard</h2>
+    <p>Iran Situation — UNHCR Armenia Field Office</p>
+    <input class="pw-input" type="password" id="pw-input"
+           placeholder="Enter password" autocomplete="current-password"
+           onkeydown="if(event.key==='Enter') submitPassword()">
+    <button class="pw-btn" onclick="submitPassword()">Sign In</button>
+    <div class="pw-error" id="pw-error"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ HEADER ═══════════════ -->
+<header id="header">
+  <div class="logo-badge">UNHCR</div>
+  <div class="header-title">
+    <h1>Armenia Situation Dashboard</h1>
+    <p>Iran Situation — UNHCR Armenia Field Office</p>
+  </div>
+  <div class="header-actions">
+    <span id="last-updated">Loading…</span>
+    <button class="btn-refresh" id="btn-refresh" onclick="initDashboard()">
+      ↻ Refresh
+    </button>
+  </div>
+</header>
+
+<!-- ═══════════════ ERROR BANNER ═══════════════ -->
+<div id="error-banner"></div>
+
+<!-- ═══════════════ LOADING OVERLAY ═══════════════ -->
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <div class="loading-text">Loading data…</div>
+</div>
+
+<!-- ═══════════════ MAIN CONTENT ═══════════════ -->
+<div id="main-content">
+
+  <!-- Filter Bar -->
+  <div id="filter-bar">
+    <label for="date-from">Date range:</label>
+    <input type="date" id="date-from" onchange="applyDateFilter()">
+    <span class="filter-sep">to</span>
+    <input type="date" id="date-to" onchange="applyDateFilter()">
+    <button class="btn-apply" onclick="applyDateFilter()">Apply</button>
+    <button class="btn-reset" onclick="resetDateFilter()">Reset</button>
+    <span id="filter-count"></span>
+  </div>
+
+  <!-- KPI Cards -->
+  <div id="kpi-row">
+    <div class="kpi-card" id="kpi-total">
+      <div class="kpi-label">Total Approaches</div>
+      <div class="kpi-value">—</div>
+      <div class="kpi-sub"></div>
+    </div>
+    <div class="kpi-card" id="kpi-new-arrivals">
+      <div class="kpi-label">New Arrivals</div>
+      <div class="kpi-value">—</div>
+      <div class="kpi-sub"></div>
+    </div>
+    <div class="kpi-card" id="kpi-in-person">
+      <div class="kpi-label">In-Person Contacts</div>
+      <div class="kpi-value">—</div>
+      <div class="kpi-sub"></div>
+    </div>
+    <div class="kpi-card" id="kpi-top-need">
+      <div class="kpi-label">Top Need</div>
+      <div class="kpi-value" style="font-size:15px;line-height:1.4;">—</div>
+      <div class="kpi-sub"></div>
+    </div>
+    <div class="kpi-card" id="kpi-referrals">
+      <div class="kpi-label">Referrals Made</div>
+      <div class="kpi-value">—</div>
+      <div class="kpi-sub"></div>
+    </div>
+  </div>
+
+  <!-- Timeline Chart -->
+  <div class="chart-card">
+    <div class="card-heading">Daily Approaches — Timeline</div>
+    <div id="timeline-chart-wrap">
+      <canvas id="timeline-chart"></canvas>
+    </div>
+  </div>
+
+  <!-- Section Tabs -->
+  <nav id="section-tabs"></nav>
+
+  <!-- Section Panels -->
+  <div id="section-panels"></div>
+
+</div>
+
+<!-- ═══════════════ FOOTER ═══════════════ -->
+<footer id="footer">
+  UNHCR Armenia Field Office &nbsp;·&nbsp;
+  Data: <a href="https://www.activityinfo.org" target="_blank" rel="noopener"
+           style="color:var(--un-blue);">ActivityInfo</a> &nbsp;·&nbsp;
+  Refreshes on load and on ↻ Refresh
+</footer>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// CONSTANTS
+// ══════════════════════════════════════════════════════════════
+
+const API_URL = 'https://www.activityinfo.org/resources/query/v43/form/cldqmzpmp2ks2v44';
+
+// Field names exactly as returned by the ActivityInfo API, grouped by section
+const SECTIONS = {
+  'Demography': [
+    'Total','Male','Female','Boys','Girls','Above 60 years','PWD','Individuals','Families'
+  ],
+  'Modality': [
+    'In-Person/ UNHCR office','Email','Partners','UNHCR hotline','Border referrals','Other Contacts'
+  ],
+  'Arrival Status': [
+    'New Arrival (after 28 Feb)','Sur Place','Unknown','Total Arrival Status'
+  ],
+  'Entry Point': [
+    'Agarak land border','Zvartnots airport','Other entry points','Not Reported'
+  ],
+  'Needs Analysis': [
+    'Asylum procedure information','Legal counselling','Accommodation','Financial assistance',
+    'Medical assistance','Documentation / visa','Resettlement inquiries',
+    'Employment / livelihoods','Education / schooling','Other requests','Other details'
+  ],
+  'Intentions': [
+    'Applied for asylum','Considering asylum','Temporary stay in Armenia',
+    'Planning to leave Armenia','Undecided'
+  ],
+  'Support Provided and Referrals': [
+    'Information provided','counselling provided','Referred to MCS',
+    'Referred to partner and/or hotline','Accommodation referral to MCS',
+    'Financial assistance info','Vulnerable cases identified','Ohters'
+  ]
+};
+
+const SECTION_ORDER = [
+  'Demography','Modality','Arrival Status','Entry Point',
+  'Needs Analysis','Intentions','Support Provided and Referrals'
+];
+
+const PALETTE = [
+  '#009EDB','#1a3668','#56C0E8','#2E5FA3','#7DD4F0',
+  '#3D7AC8','#A8E1F5','#1B4F8A','#C5EDFA','#5290D0','#E0F4FD'
+];
+
+// Chart type per section, and field labels (lowercase) to exclude from charts
+const CHART_CFG = {
+  'Demography':                     { type: 'bar-stacked',    exclude: ['total','individuals','families'], summary: true },
+  'Modality':                       { type: 'doughnut' },
+  'Arrival Status':                 { type: 'bar-horizontal', exclude: ['total arrival status'] },
+  'Entry Point':                    { type: 'doughnut' },
+  'Needs Analysis':                 { type: 'bar-horizontal', exclude: ['other details'] },
+  'Intentions':                     { type: 'doughnut' },
+  'Support Provided and Referrals': { type: 'bar-horizontal' }
+};
+
+// ══════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════
+
+const S = {
+  allRows:       [],
+  filteredRows:  [],
+  sections:      {},   // { sectionName: [{field, label}] }
+  sectionOrder:  [],
+  charts:        {},
+  activeSection: null,
+  sortState:     {},
+  minDate:       null,
+  maxDate:       null
+};
+
+// ══════════════════════════════════════════════════════════════
+// UTILITIES
+// ══════════════════════════════════════════════════════════════
+
+const sid = str => str.replace(/[^a-zA-Z0-9]/g, '_').toLowerCase();
+const esc = str => String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+// Get numeric value for a field; null treated as 0
+const gv  = (row, field) => row.data[field] ?? 0;
+const sum = (rows, field) => rows.reduce((a, r) => a + gv(r, field), 0);
+
+function findCol(secName, labelExact) {
+  const sec = S.sections[secName]; if (!sec) return null;
+  const m = sec.find(c => c.label.trim().toLowerCase() === labelExact.trim().toLowerCase());
+  return m ? m.field : null;
+}
+
+function findColLike(secName, keyword) {
+  const sec = S.sections[secName]; if (!sec) return null;
+  return sec.find(c => c.label.trim().toLowerCase().includes(keyword.toLowerCase())) || null;
+}
+
+function setKPI(id, value, sub) {
+  const el = document.getElementById(id);
+  el.querySelector('.kpi-value').textContent = value;
+  const s = el.querySelector('.kpi-sub'); if (s) s.textContent = sub || '';
+}
+
+function showError(msg) {
+  const b = document.getElementById('error-banner');
+  b.innerHTML = esc(msg);
+  b.classList.add('show');
+}
+
+function hideError() { document.getElementById('error-banner').classList.remove('show'); }
+
+function setLoading(on) {
+  document.getElementById('loading-overlay').classList.toggle('hidden', !on);
+  document.getElementById('btn-refresh').disabled = on;
+}
+
+// ══════════════════════════════════════════════════════════════
+// DATE PARSING
+// ══════════════════════════════════════════════════════════════
+
+const MONTH_IDX = {
+  jan:0, feb:1, mar:2, apr:3, may:4, jun:5,
+  jul:6, aug:7, sep:8, oct:9, nov:10, dec:11
+};
+
+function parseDateStr(s) {
+  // Strip leading weekday ("Wednesday, ") if present
+  const clean = s.replace(/^[A-Za-z]+,\s*/, '');
+  let d = new Date(clean);
+  if (!isNaN(d)) return d;
+
+  // Handle "28-Feb" format — infer year from other rows (2026 for this dataset)
+  const m = s.match(/^(\d{1,2})-([A-Za-z]{3,})$/i);
+  if (m) {
+    const mo = MONTH_IDX[m[2].toLowerCase().slice(0, 3)];
+    if (mo !== undefined) return new Date(2026, mo, parseInt(m[1], 10));
+  }
+
+  return null;
+}
+
+// ══════════════════════════════════════════════════════════════
+// FETCH & PARSE
+// ══════════════════════════════════════════════════════════════
+
+async function fetchData() {
+  const ctrl = new AbortController();
+  const t    = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const res = await fetch(API_URL, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    return json.rows || [];
+  } catch (err) {
+    clearTimeout(t);
+    throw err;
+  }
+}
+
+function parseApiRecords(apiRows) {
+  return apiRows
+    .filter(row => row['Date / Period'])
+    .map(row => {
+      const rawDate  = row['Date / Period'].trim();
+      const parsed   = parseDateStr(rawDate);
+      const isRange  = !parsed;
+      const sortKey  = parsed ? parsed.getTime() : null;
+      const dateLabel = parsed
+        ? parsed.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+        : rawDate;
+
+      // Collect numeric values for all known fields; preserve null vs 0
+      const data = {};
+      SECTION_ORDER.forEach(sec => {
+        SECTIONS[sec].forEach(field => {
+          const v = row[field];
+          data[field] = (v == null || v === '') ? null : (typeof v === 'number' ? v : parseFloat(v) || null);
+        });
+      });
+
+      return { dateLabel, sortKey, isRange, data };
+    });
+}
+
+function initSections() {
+  S.sections     = {};
+  S.sectionOrder = SECTION_ORDER;
+  SECTION_ORDER.forEach(name => {
+    S.sections[name] = SECTIONS[name].map(field => ({ field, label: field }));
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+// FILTER
+// ══════════════════════════════════════════════════════════════
+
+function applyDateFilter() {
+  const from = document.getElementById('date-from').value;
+  const to   = document.getElementById('date-to').value;
+  const s    = from ? new Date(from).getTime()             : null;
+  const e    = to   ? new Date(to + 'T23:59:59').getTime() : null;
+
+  S.filteredRows = S.allRows.filter(row => {
+    if (row.isRange || row.sortKey === null) return true;
+    if (s && row.sortKey < s) return false;
+    if (e && row.sortKey > e) return false;
+    return true;
+  });
+
+  const count = S.filteredRows.filter(r => !r.isRange).length;
+  document.getElementById('filter-count').textContent = `${count} record${count !== 1 ? 's' : ''} shown`;
+  renderAll();
+}
+
+function resetDateFilter() {
+  if (S.minDate) document.getElementById('date-from').value = S.minDate;
+  if (S.maxDate) document.getElementById('date-to').value   = S.maxDate;
+  S.filteredRows = [...S.allRows];
+  document.getElementById('filter-count').textContent =
+    `${S.allRows.filter(r => !r.isRange).length} records shown`;
+  renderAll();
+}
+
+// ══════════════════════════════════════════════════════════════
+// KPI CARDS
+// ══════════════════════════════════════════════════════════════
+
+function renderKPIs() {
+  const rows = S.filteredRows;
+
+  // Total Approaches
+  const totalField = findCol('Demography', 'Total');
+  setKPI('kpi-total', totalField ? sum(rows, totalField).toLocaleString() : '—');
+
+  // New Arrivals
+  const newArrCol = findColLike('Arrival Status', 'New Arrival');
+  setKPI('kpi-new-arrivals', (newArrCol ? sum(rows, newArrCol.field) : 0).toLocaleString());
+
+  // In-Person Contacts
+  const inPCol = findColLike('Modality', 'In-Person');
+  setKPI('kpi-in-person', (inPCol ? sum(rows, inPCol.field) : 0).toLocaleString());
+
+  // Top Need
+  const needsSec = S.sections['Needs Analysis'] || [];
+  let topLabel = '—', topVal = 0;
+  needsSec.forEach(c => {
+    if (c.label.toLowerCase().includes('other details')) return;
+    const v = sum(rows, c.field);
+    if (v > topVal) { topVal = v; topLabel = c.label; }
+  });
+  setKPI('kpi-top-need', topLabel, topVal > 0 ? `${topVal.toLocaleString()} requests` : '');
+
+  // Referrals Made
+  const refSec = S.sections['Support Provided and Referrals'] || [];
+  const refTotal = refSec
+    .filter(c => c.label.toLowerCase().includes('referred'))
+    .reduce((acc, c) => acc + sum(rows, c.field), 0);
+  setKPI('kpi-referrals', refTotal.toLocaleString());
+
+  // Last active entry (last row where Total > 0)
+  const lastActive = [...rows].reverse().find(r => !r.isRange && totalField && gv(r, totalField) > 0);
+  document.getElementById('last-updated').textContent =
+    lastActive ? `Last entry: ${lastActive.dateLabel}` : 'No data in range';
+}
+
+// ══════════════════════════════════════════════════════════════
+// TIMELINE CHART
+// ══════════════════════════════════════════════════════════════
+
+function renderTimeline() {
+  const rows       = S.filteredRows;
+  const totalField = findCol('Demography', 'Total');
+
+  if (S.charts.timeline) { S.charts.timeline.destroy(); S.charts.timeline = null; }
+
+  S.charts.timeline = new Chart(
+    document.getElementById('timeline-chart').getContext('2d'),
+    {
+      type: 'line',
+      data: {
+        labels:   rows.map(r => r.dateLabel),
+        datasets: [{
+          label:            'Total Approaches',
+          data:             rows.map(r => gv(r, totalField)),
+          borderColor:      '#009EDB',
+          backgroundColor:  'rgba(0,158,219,0.10)',
+          fill:             true,
+          tension:          0.3,
+          pointRadius:      3,
+          pointHoverRadius: 6,
+          pointBackgroundColor: '#009EDB'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: it => it[0].label,
+              label: it => ` ${it.raw.toLocaleString()} approaches`
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 20, font: { size: 11 } },
+               grid: { color: 'rgba(0,0,0,0.04)' } },
+          y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } },
+               grid: { color: 'rgba(0,0,0,0.04)' } }
+        }
+      }
+    }
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+// SECTION UI INIT
+// ══════════════════════════════════════════════════════════════
+
+function initSectionUI() {
+  S.sectionOrder.forEach(name => {
+    if (S.charts[name])              { S.charts[name].destroy();             delete S.charts[name]; }
+    if (S.charts[name + '_summary']) { S.charts[name + '_summary'].destroy(); delete S.charts[name + '_summary']; }
+  });
+
+  const tabNav = document.getElementById('section-tabs');
+  const panels = document.getElementById('section-panels');
+  tabNav.innerHTML = '';
+  panels.innerHTML = '';
+
+  S.sectionOrder.forEach((name, i) => {
+    const btn = document.createElement('button');
+    btn.className       = 'tab-btn' + (i === 0 ? ' active' : '');
+    btn.textContent     = name;
+    btn.dataset.section = name;
+    btn.addEventListener('click', () => showSection(name));
+    tabNav.appendChild(btn);
+
+    const cfg    = CHART_CFG[name] || {};
+    const chartH = name === 'Needs Analysis'                 ? '480px'
+                 : name === 'Support Provided and Referrals' ? '360px'
+                 : name === 'Demography'                     ? '320px'
+                 : '300px';
+
+    const summaryBlock = cfg.summary ? `
+        <div class="chart-subheading">Period Summary</div>
+        <div class="panel-chart-area" style="height:260px;">
+          <canvas id="chart-${sid(name)}-summary"></canvas>
+        </div>
+        <div class="chart-subheading">Daily Breakdown</div>` : '';
+
+    const panel = document.createElement('div');
+    panel.className = 'section-panel' + (i === 0 ? ' active' : '');
+    panel.id        = `panel-${sid(name)}`;
+    panel.innerHTML = `
+      <div class="chart-card">
+        <div class="card-heading">${esc(name)}</div>
+        ${summaryBlock}
+        <div class="panel-chart-area" style="height:${chartH};">
+          <canvas id="chart-${sid(name)}"></canvas>
+        </div>
+        <div id="table-${sid(name)}" class="table-wrapper"></div>
+      </div>`;
+    panels.appendChild(panel);
+  });
+
+  S.activeSection = S.sectionOrder[0] || null;
+}
+
+function showSection(name) {
+  document.querySelectorAll('.tab-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.section === name)
+  );
+  document.querySelectorAll('.section-panel').forEach(p => p.classList.remove('active'));
+  const p = document.getElementById(`panel-${sid(name)}`);
+  if (p) p.classList.add('active');
+  S.activeSection = name;
+  renderSectionChart(name);
+  renderSectionTable(name);
+}
+
+// ══════════════════════════════════════════════════════════════
+// SECTION CHART
+// ══════════════════════════════════════════════════════════════
+
+function renderSummaryChart(name, acols, rows) {
+  const key    = name + '_summary';
+  const canvas = document.getElementById(`chart-${sid(name)}-summary`);
+  if (!canvas) return;
+  if (S.charts[key]) { S.charts[key].destroy(); delete S.charts[key]; }
+
+  const totals = acols.map(c => rows.reduce((s, r) => s + gv(r, c.field), 0));
+  const grand  = totals.reduce((a, b) => a + b, 0);
+
+  S.charts[key] = new Chart(canvas.getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels:   acols.map(c => c.label),
+      datasets: [{
+        data:            totals,
+        backgroundColor: acols.map((_, i) => PALETTE[i % PALETTE.length]),
+        borderWidth: 2,
+        borderColor: '#fff',
+        hoverOffset: 10
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { boxWidth: 14, font: { size: 12 }, padding: 14 } },
+        tooltip: {
+          callbacks: {
+            label: it => {
+              const pct = grand > 0 ? Math.round(it.raw / grand * 100) : 0;
+              return ` ${it.label}: ${it.raw.toLocaleString()} (${pct}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderSectionChart(name) {
+  const rows  = S.filteredRows;
+  const cols  = S.sections[name] || [];
+  const cfg   = CHART_CFG[name] || { type: 'bar-horizontal' };
+  const excl  = (cfg.exclude || []).map(s => s.toLowerCase());
+  const acols = cols.filter(c => !excl.includes(c.label.trim().toLowerCase()));
+
+  if (cfg.summary) renderSummaryChart(name, acols, rows);
+
+  const canvas = document.getElementById(`chart-${sid(name)}`);
+  if (!canvas) return;
+  if (S.charts[name]) { S.charts[name].destroy(); delete S.charts[name]; }
+  if (acols.length === 0) return;
+
+  const ctx = canvas.getContext('2d');
+  let chartCfg;
+
+  if (cfg.type === 'bar-stacked') {
+    chartCfg = {
+      type: 'bar',
+      data: {
+        labels:   rows.map(r => r.dateLabel),
+        datasets: acols.map((col, i) => ({
+          label:           col.label,
+          data:            rows.map(r => gv(r, col.field)),
+          backgroundColor: PALETTE[i % PALETTE.length],
+          stack:           'stack0'
+        }))
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: { mode: 'index', intersect: false }
+        },
+        scales: {
+          x: { stacked: true, ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 20, font: { size: 10 } } },
+          y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+        }
+      }
+    };
+
+  } else if (cfg.type === 'doughnut') {
+    const totals = acols.map(c => rows.reduce((s, r) => s + gv(r, c.field), 0));
+    const grand  = totals.reduce((a, b) => a + b, 0);
+    chartCfg = {
+      type: 'doughnut',
+      data: {
+        labels:   acols.map(c => c.label),
+        datasets: [{
+          data:            totals,
+          backgroundColor: acols.map((_, i) => PALETTE[i % PALETTE.length]),
+          borderWidth: 2,
+          borderColor: '#fff',
+          hoverOffset: 8
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'right', labels: { boxWidth: 14, font: { size: 12 }, padding: 12 } },
+          tooltip: {
+            callbacks: {
+              label: it => {
+                const pct = grand > 0 ? Math.round(it.raw / grand * 100) : 0;
+                return ` ${it.label}: ${it.raw.toLocaleString()} (${pct}%)`;
+              }
+            }
+          }
+        }
+      }
+    };
+
+  } else {   // bar-horizontal (cumulative, sorted desc)
+    const colTots = acols
+      .map(c => ({ label: c.label, total: rows.reduce((s, r) => s + gv(r, c.field), 0) }))
+      .sort((a, b) => b.total - a.total);
+
+    chartCfg = {
+      type: 'bar',
+      data: {
+        labels:   colTots.map(c => c.label),
+        datasets: [{
+          data:            colTots.map(c => c.total),
+          backgroundColor: colTots.map((_, i) => PALETTE[i % PALETTE.length]),
+          borderRadius:    4
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend:  { display: false },
+          tooltip: { callbacks: { label: it => ` ${it.raw.toLocaleString()}` } }
+        },
+        scales: {
+          x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(0,0,0,0.05)' } },
+          y: { ticks: { font: { size: 12 } } }
+        }
+      }
+    };
+  }
+
+  S.charts[name] = new Chart(ctx, chartCfg);
+}
+
+// ══════════════════════════════════════════════════════════════
+// SECTION TABLE
+// ══════════════════════════════════════════════════════════════
+
+function renderSectionTable(name) {
+  const rows    = S.filteredRows;
+  const cols    = S.sections[name] || [];
+  const wrapper = document.getElementById(`table-${sid(name)}`);
+  if (!wrapper) return;
+
+  const sort  = S.sortState[name] || { colIdx: -1, dir: 'desc' };
+  let   drows = [...rows];
+
+  if (sort.colIdx >= 0 && cols[sort.colIdx]) {
+    const sc = cols[sort.colIdx];
+    drows.sort((a, b) => sort.dir === 'asc'
+      ? gv(a, sc.field) - gv(b, sc.field)
+      : gv(b, sc.field) - gv(a, sc.field)
+    );
+  }
+
+  const safeName = name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+
+  const thead = cols.map((c, i) => {
+    const active = sort.colIdx === i;
+    const icon   = active ? (sort.dir === 'asc' ? '▲' : '▼') : '⇅';
+    return `<th onclick="sortTable('${safeName}',${i})" title="${esc(c.label)}">
+              ${esc(c.label)}<span class="sort-icon">${icon}</span>
+            </th>`;
+  }).join('');
+
+  const tbody = drows.map(row => {
+    const dateTd = `<td class="date-cell">${esc(row.dateLabel)}${
+      row.isRange ? ' <span class="range-badge">range</span>' : ''}</td>`;
+
+    const cells = cols.map(c => {
+      const raw = row.data[c.field];
+      if (raw == null) return `<td class="null-val">—</td>`;
+      if (typeof raw === 'number') return `<td>${raw.toLocaleString()}</td>`;
+      return `<td>${esc(String(raw))}</td>`;
+    }).join('');
+
+    return `<tr class="${row.isRange ? 'range-row' : ''}">${dateTd}${cells}</tr>`;
+  }).join('');
+
+  wrapper.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th class="date-col">Date</th>${thead}</tr></thead>
+      <tbody>${tbody}</tbody>
+    </table>`;
+}
+
+function sortTable(name, colIdx) {
+  const cur = S.sortState[name] || { colIdx: -1, dir: 'desc' };
+  S.sortState[name] = {
+    colIdx,
+    dir: cur.colIdx === colIdx ? (cur.dir === 'desc' ? 'asc' : 'desc') : 'desc'
+  };
+  renderSectionTable(name);
+}
+
+// ══════════════════════════════════════════════════════════════
+// RENDER ALL
+// ══════════════════════════════════════════════════════════════
+
+function renderAll() {
+  renderKPIs();
+  renderTimeline();
+  if (S.activeSection) {
+    renderSectionChart(S.activeSection);
+    renderSectionTable(S.activeSection);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════
+
+function processData(apiRows) {
+  initSections();
+  S.allRows = parseApiRecords(apiRows);
+
+  const datable = S.allRows.filter(r => !r.isRange && r.sortKey !== null);
+  if (datable.length > 0) {
+    const minTs = Math.min(...datable.map(r => r.sortKey));
+    const maxTs = Math.max(...datable.map(r => r.sortKey));
+    S.minDate   = new Date(minTs).toISOString().split('T')[0];
+    S.maxDate   = new Date(maxTs).toISOString().split('T')[0];
+    document.getElementById('date-from').value = S.minDate;
+    document.getElementById('date-to').value   = S.maxDate;
+  }
+
+  S.filteredRows = [...S.allRows];
+  document.getElementById('filter-count').textContent =
+    `${datable.length} record${datable.length !== 1 ? 's' : ''} shown`;
+
+  initSectionUI();
+  renderAll();
+}
+
+async function initDashboard() {
+  setLoading(true);
+  hideError();
+
+  if (S.charts.timeline) { S.charts.timeline.destroy(); S.charts.timeline = null; }
+
+  try {
+    const rows = await fetchData();
+    processData(rows);
+  } catch (err) {
+    showError('Could not load data from ActivityInfo. Please check your internet connection and click ↻ Refresh to try again.');
+  } finally {
+    setLoading(false);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// PASSWORD GATE
+// ══════════════════════════════════════════════════════════════
+
+const _k = '5a6ebe6ccd79142a3ed5b4ad49937aa07846b9bbea1bb418f98576deaf8343aa';
+
+async function _h(s) {
+  const buf  = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+async function submitPassword() {
+  const input = document.getElementById('pw-input').value;
+  const hash  = await _h(input);
+  if (hash === _k) {
+    document.getElementById('pw-gate').classList.add('hidden');
+    initDashboard();
+  } else {
+    document.getElementById('pw-error').textContent = 'Incorrect password. Please try again.';
+    document.getElementById('pw-input').value = '';
+    document.getElementById('pw-input').focus();
+  }
+}
+
+// Focus password field on load
+document.getElementById('pw-input').focus();
+</script>
+</body>
+</html>
