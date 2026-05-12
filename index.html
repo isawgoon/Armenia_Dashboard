@@ -463,6 +463,87 @@
       min-height: 16px;
     }
 
+    /* ── DATA FALLBACK (shown when all proxies blocked) ── */
+    #data-fallback {
+      display: none;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .fallback-card {
+      display: inline-block;
+      background: var(--white);
+      border: 1px solid var(--un-border);
+      border-radius: var(--radius);
+      padding: 32px 40px;
+      box-shadow: var(--shadow);
+      max-width: 460px;
+      text-align: left;
+    }
+
+    .fallback-card h3 { color: var(--un-dark); font-size: 16px; margin-bottom: 10px; }
+    .fallback-card p  { font-size: 13px; color: var(--text-sec); line-height: 1.6; margin-bottom: 16px; }
+
+    .fallback-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .fallback-step-num {
+      background: var(--un-blue);
+      color: white;
+      font-weight: 700;
+      font-size: 13px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .fallback-step-body { flex: 1; font-size: 13px; color: var(--text-sec); line-height: 1.5; }
+    .fallback-step-body strong { color: var(--text); }
+
+    .btn-fallback-dl {
+      display: inline-block;
+      background: var(--un-dark);
+      color: white;
+      border: none;
+      padding: 9px 18px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      margin-top: 6px;
+    }
+    .btn-fallback-dl:hover { background: var(--un-mid); }
+
+    .btn-fallback-load {
+      background: var(--un-blue);
+      color: white;
+      border: none;
+      padding: 9px 18px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .btn-fallback-load:hover { background: #007fb3; }
+
+    #fallback-err {
+      color: #c0392b;
+      font-size: 12px;
+      margin-top: 8px;
+      min-height: 16px;
+    }
+
     /* ── FOOTER ── */
     #footer {
       text-align: center;
@@ -494,7 +575,7 @@
   <div class="logo-badge">UNHCR</div>
   <div class="header-title">
     <h1>Armenia Situation Dashboard</h1>
-    <p>Iran Situation — UNHCR Armenia Field Office</p>
+    <p>Iran Situation — UNHCR Armenia Field Office &nbsp;·&nbsp; <span style="opacity:0.5;">v0.3</span></p>
   </div>
   <div class="header-actions">
     <span id="last-updated">Loading…</span>
@@ -509,8 +590,46 @@
 
 <!-- ═══════════════ LOADING OVERLAY ═══════════════ -->
 <div id="loading-overlay">
-  <div class="spinner"></div>
-  <div class="loading-text">Loading data…</div>
+
+  <div id="loading-spinner-area">
+    <div class="spinner"></div>
+    <div class="loading-text">Loading data…</div>
+  </div>
+
+  <div id="data-fallback">
+    <div class="fallback-card">
+      <h3>Data could not load automatically</h3>
+      <p>Could not reach the Google Sheet. Check your internet connection and click ↻ Refresh. If the problem persists, the sheet's publish link may have changed — update <code>SHEETS_CSV_URL</code> in the HTML.</p>
+
+      <div class="fallback-step">
+        <div class="fallback-step-num">1</div>
+        <div class="fallback-step-body">
+          <strong>Download the data file</strong><br>
+          Click the button below — it opens the data in a new tab.
+          Then save it: <strong>Ctrl+S</strong> (or right-click → Save As) → save as <em>data.json</em>.
+          <br>
+          <a class="btn-fallback-dl" href="https://www.activityinfo.org/resources/query/v43/form/cldqmzpmp2ks2v44"
+             target="_blank" rel="noopener">Open data in new tab →</a>
+        </div>
+      </div>
+
+      <div class="fallback-step">
+        <div class="fallback-step-num">2</div>
+        <div class="fallback-step-body">
+          <strong>Load the saved file here</strong><br>
+          <input type="file" id="json-file-input" accept=".json,application/json"
+                 style="display:none" onchange="loadFromJSON(this)">
+          <button class="btn-fallback-load"
+                  onclick="document.getElementById('json-file-input').click()">
+            Load data.json
+          </button>
+          <div id="fallback-err"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
 </div>
 
 <!-- ═══════════════ MAIN CONTENT ═══════════════ -->
@@ -585,8 +704,10 @@
 // CONSTANTS
 // ══════════════════════════════════════════════════════════════
 
-const API_URL = 'https://api.allorigins.win/raw?url=' +
-  encodeURIComponent('https://www.activityinfo.org/resources/query/v43/form/cldqmzpmp2ks2v44');
+// ── Primary data source: Google Sheets published CSV ─────────────────────────
+// To update: File → Share → Publish to web → Sheet1 → CSV → Publish
+// Replace the URL below with your published CSV link if it ever changes.
+const SHEETS_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRRn6_i2NZqFqZm-TRYTZkk0YOWxTfQfcSpDLkf3tBQ6XgtIJKiSlDjsxY4Kzz1bW0-j-YBYN_3ERDz/pub?gid=0&single=true&output=csv';
 
 // Field names exactly as returned by the ActivityInfo API, grouped by section
 const SECTIONS = {
@@ -694,6 +815,24 @@ function hideError() { document.getElementById('error-banner').classList.remove(
 function setLoading(on) {
   document.getElementById('loading-overlay').classList.toggle('hidden', !on);
   document.getElementById('btn-refresh').disabled = on;
+  if (on) {
+    document.getElementById('loading-spinner-area').style.display = '';
+    document.getElementById('data-fallback').style.display = 'none';
+    document.getElementById('fallback-err').textContent = '';
+  }
+}
+
+function showDataFallback() {
+  document.getElementById('loading-overlay').classList.remove('hidden');
+  document.getElementById('loading-spinner-area').style.display = 'none';
+  document.getElementById('data-fallback').style.display = 'block';
+  document.getElementById('btn-refresh').disabled = false;
+}
+
+function hideDataFallback() {
+  document.getElementById('loading-overlay').classList.add('hidden');
+  document.getElementById('data-fallback').style.display = 'none';
+  document.getElementById('loading-spinner-area').style.display = '';
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -711,12 +850,16 @@ function parseDateStr(s) {
   let d = new Date(clean);
   if (!isNaN(d)) return d;
 
-  // Handle "28-Feb" format — infer year from other rows (2026 for this dataset)
+  // Handle "28-Feb" format — infer year 2026 for this dataset
   const m = s.match(/^(\d{1,2})-([A-Za-z]{3,})$/i);
   if (m) {
     const mo = MONTH_IDX[m[2].toLowerCase().slice(0, 3)];
     if (mo !== undefined) return new Date(2026, mo, parseInt(m[1], 10));
   }
+
+  // Handle M/D/YYYY or MM/DD/YYYY (Google Sheets may reformat dates this way)
+  const m2 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m2) return new Date(parseInt(m2[3], 10), parseInt(m2[1], 10) - 1, parseInt(m2[2], 10));
 
   return null;
 }
@@ -725,19 +868,64 @@ function parseDateStr(s) {
 // FETCH & PARSE
 // ══════════════════════════════════════════════════════════════
 
-async function fetchData() {
-  const ctrl = new AbortController();
-  const t    = setTimeout(() => ctrl.abort(), 15000);
-  try {
-    const res = await fetch(API_URL, { signal: ctrl.signal });
-    clearTimeout(t);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    return json.rows || [];
-  } catch (err) {
-    clearTimeout(t);
-    throw err;
+function parseCSVRow(line) {
+  const cells = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') {
+      if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (line[i] === ',' && !inQ) {
+      cells.push(cur); cur = '';
+    } else {
+      cur += line[i];
+    }
   }
+  cells.push(cur);
+  return cells;
+}
+
+function parseCSV(text) {
+  const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim());
+  if (lines.length < 2) return [];
+  const headers = parseCSVRow(lines[0]).map(h => h.trim());
+  return lines.slice(1).map(line => {
+    const vals = parseCSVRow(line);
+    const rec  = {};
+    headers.forEach((h, i) => {
+      const raw = (vals[i] ?? '').trim();
+      if (raw === '') { rec[h] = null; return; }
+      const n = Number(raw);
+      rec[h] = isNaN(n) ? raw : n;
+    });
+    return rec;
+  });
+}
+
+async function fetchData() {
+  const res = await fetch(SHEETS_CSV_URL);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  return parseCSV(text);
+}
+
+function loadFromJSON(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const json = JSON.parse(e.target.result);
+      const rows = json.rows || [];
+      if (rows.length === 0) throw new Error('No data rows found in file.');
+      hideDataFallback();
+      processData(rows);
+    } catch (err) {
+      document.getElementById('fallback-err').textContent = 'Could not read file: ' + err.message;
+    }
+    input.value = '';
+  };
+  reader.readAsText(file);
 }
 
 function parseApiRecords(apiRows) {
@@ -1221,10 +1409,9 @@ async function initDashboard() {
   try {
     const rows = await fetchData();
     processData(rows);
-  } catch (err) {
-    showError('Could not load data from ActivityInfo. Please check your internet connection and click ↻ Refresh to try again.');
-  } finally {
     setLoading(false);
+  } catch (err) {
+    showDataFallback();
   }
 }
 
